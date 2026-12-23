@@ -1,0 +1,41 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Complaint data can contain personal information
+complaints/
+data/
+complaint*.csv
+complain*.csv
+
+# Generated emails and sorted reports
+logs/
+sorted/
+*.log
+
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / Ink UI
+node_modules/
+ui/node_modules/
+ui/dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# Editors and operating systems
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
