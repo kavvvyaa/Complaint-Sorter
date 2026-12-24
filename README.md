@@ -1,6 +1,6 @@
 # Complaint Sorter
 
-A Python + React Ink terminal application that reads a complaint CSV at runtime, classifies each complaint with **Google Gemini** into **HOSTEL**, **FEES**, **EXAMS**, or **OTHER**, sends **one digest email per category** to the matching authority through [Resend](https://resend.com), and records every sent digest as a boxed table in a date-named log file.
+A Python + React Ink terminal application that reads a complaint CSV at runtime, classifies each complaint with **Google Gemini** into **HOSTEL**, **FEES**, **EXAMS**, or **OTHER**, sends **one digest email per category** to the matching authority through [Resend](https://resend.com), and records every sent digest as a boxed table in a date-and-input-named log file.
 
 Complaints already present in the logs are skipped before the AI is called, so re-running the same CSV (or a later CSV containing the same complaint) normally never sends duplicates. Entering a previously processed file in the UI asks before resending all complaints in that file; the CLI equivalent is `--resend`.
 
@@ -105,7 +105,7 @@ The viewer opens a selector listing every `.log` file in `logs\` with its box co
 Pass `--file` to open a specific log file, or pass an input complaint filename to open the first log containing that input:
 
 ```bash
-npm run logs -- --file 2026-12-23.log
+npm run logs -- --file 2026-12-23-complaint1.log
 npm run logs -- --file complaints/complaint1.csv
 ```
 
@@ -163,7 +163,7 @@ Inspect parsed logs as JSON:
    | `OTHER` | `other` | `OTHERS_MAIL` | `OTHER` |
 
 4. **Digest emails** — all new complaints in one category are combined into a single boxed digest email (HTML + plain-text fallback). The header contains only the category heading (`HOSTEL COMPLAINTS`, `ACCOUNT SECTION COMPLAINTS`, `EXAM CELL COMPLAINTS`, or `OTHER COMPLAINTS`) and a subtitle such as `2 new complaints | 23 Dec 2026, 8:53 PM` using the digest send time; the old HTML eyebrow (`EXAMS · Complaint Digest`) is removed. Cards show, in order: `Complaint N`, student name, complaint timestamp formatted like `23 Dec 2026, 5:02 PM` (faded grey in HTML, local clock time with `GMT+5:30` dropped; the line is omitted when missing), `Course`, the full `Complaint` message, `Location` **only for HOSTEL digests**, and a stable `Complaint ID` (`CMP-` plus the first 8 uppercase hex characters of the complaint fingerprint; identical across files and resends). The log table still records `Location` for every category. The email closes with the review request, `Regards,`, `Complaint Cell`, and a faded grey system footer in HTML. Student email addresses, AI summaries, greeting text, and `Reply-To` are not included. User content is HTML-escaped. Emails are sent in category order: `HOSTEL`, `FEES`, `EXAMS`, `OTHER`.
-5. **Logging** — after Resend accepts a digest, a boxed table is appended to `logs/YYYY-MM-DD.log` with one box per category. Before appending, rows whose fingerprint/Complaint ID already exists in any log are dropped; if no new rows remain, no box is appended. Each box has a caption with the input filename, header metadata (`CATEGORY`, `Recipient`, `Sent`, `Skipped`, `Sent at`), a leading `Complaint ID` column, and the original input columns `Timestamp`, `YOUR NAME`, `what is your complaint ?`, `where is your complaint?`, `course`. Continuation lines leave the Complaint ID cell blank. The complaint `Timestamp` is normalized to `23 Dec 2026, 5:02 PM` (raw CSV values are kept for processing; dedupe ignores the timestamp). Long cells wrap without truncation. Failed digests are not logged and are retried on the next run. Logs are written as UTF-8 with a BOM and square corners so plain `cat` displays them correctly on Windows; Python reads them with `utf-8-sig` and the Ink viewer strips the BOM.
+5. **Logging** — after Resend accepts a digest, a boxed table is appended to `logs/YYYY-MM-DD-<input-file-stem>.log` with one box per category. Each complaint CSV therefore gets its own date-named log file (for example `logs/2026-12-24-complaint1.log` and `logs/2026-12-24-complaint2.log`), while older `YYYY-MM-DD.log` files remain readable. Before appending, rows whose fingerprint/Complaint ID already exists in any log are dropped; if no new rows remain, no box is appended. Each box has a caption with the input filename, header metadata (`CATEGORY`, `Recipient`, `Sent`, `Skipped`, `Sent at`), a leading `Complaint ID` column, and the original input columns `Timestamp`, `YOUR NAME`, `what is your complaint ?`, `where is your complaint?`, `course`. Continuation lines leave the Complaint ID cell blank. The complaint `Timestamp` is normalized to `23 Dec 2026, 5:02 PM` (raw CSV values are kept for processing; dedupe ignores the timestamp). Long cells wrap without truncation. Failed digests are not logged and are retried on the next run. Logs are written as UTF-8 with a BOM and square corners so plain `cat` displays them correctly on Windows; Python reads them with `utf-8-sig` and the Ink viewer strips the BOM.
 6. **Sorted output** — per-category CSVs and `invalid_rows.csv` are written to `sorted/`.
 
 ## Log format
@@ -206,7 +206,7 @@ main.py           Command-line entry point (+ --events / --logs-json / --inspect
 package.json      Root npm scripts and UI dependencies (npm start / npm run logs / npm run typecheck)
 ui/               React Ink terminal UI sources and tsconfig
 tests/            Pytest suite (uses fake mailer and fake AI; no network)
-logs/             Date-named boxed log files (gitignored)
+logs/             Date- and input-named boxed log files (gitignored)
 sorted/           Generated sorted CSV reports (gitignored)
 complaints/       Input complaint CSVs (gitignored)
 ```

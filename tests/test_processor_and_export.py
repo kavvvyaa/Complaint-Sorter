@@ -161,7 +161,7 @@ def test_full_run_sends_one_digest_per_category_logs_box_tables_and_skips_duplic
     assert all(digest.status == "sent" for digest in digests.values())
 
     # Log file contains one boxed table per sent category.
-    log_path = tmp_path / "logs" / "2026-12-23.log"
+    log_path = tmp_path / "logs" / "2026-12-23-complaints.log"
     assert summary.log_files == [log_path]
     boxes, warnings = log_store.load_boxes()
     assert warnings == []
@@ -275,7 +275,7 @@ def test_full_run_sends_one_digest_per_category_logs_box_tables_and_skips_duplic
     assert second_summary.failed == 0
     assert second_summary.emails_sent == 0
     assert second_summary.log_files == []
-    assert not (tmp_path / "logs" / "2026-12-24.log").exists()
+    assert not (tmp_path / "logs" / "2026-12-24-complaints.log").exists()
     assert log_path.read_text(encoding="utf-8") == log_text_before
 
     write_reports(second_summary, read_result.headers, output_dir)
@@ -523,7 +523,7 @@ def test_failed_digest_is_not_logged_and_is_retried_next_run(
     assert warnings == []
     assert [box.category for box in boxes] == ["hostel", "exam_cell"]
     assert {box.recipient for box in boxes} == {"hostel@college.edu", "examcell@college.edu"}
-    log_path = log_store.log_dir / "2026-12-23.log"
+    log_path = log_store.log_dir / "2026-12-23-failures.log"
     assert "Scholarship pending" not in log_path.read_text(encoding="utf-8")
 
     # Next run retries only the failed category; already sent categories are skipped.

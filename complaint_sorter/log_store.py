@@ -1,7 +1,8 @@
 """Human-readable boxed table logs of successfully sent complaint digests.
 
-Each successfully emailed category digest is appended to ``logs/YYYY-MM-DD.log``
-as one box:
+Each successfully emailed category digest is appended to
+``logs/YYYY-MM-DD-<input-file>.log`` as one box, so different complaint CSVs
+processed on the same day get separate log files:
 
     ┌─ complaint1.csv ─────────────────────────────────────────────┐
     │ CATEGORY  : HOSTEL                                           │
@@ -22,6 +23,7 @@ separate fingerprint column.
 
 from __future__ import annotations
 
+import re
 import textwrap
 import unicodedata
 from dataclasses import dataclass
@@ -570,14 +572,32 @@ def parse_log_text(text: str, source: str = "") -> tuple[list[LogBox], list[str]
 # ---------------------------------------------------------------------------
 
 
+def _input_file_slug(input_file: str) -> str:
+    """Return a filesystem-safe stem for *input_file* used in log filenames."""
+
+    normalized = str(input_file or "").strip().replace("\\", "/")
+    name = Path(normalized).name
+    stem = Path(name).stem if name else ""
+    slug = re.sub(r"[^\w.-]+", "-", stem, flags=re.UNICODE)
+    slug = re.sub(r"-{2,}", "-", slug).strip("-._")
+    return (slug or "input")[:80]
+
+
 class LogStore:
-    """Read existing box logs and append new digest boxes to ``YYYY-MM-DD.log``."""
+    """Read existing box logs and append new digest boxes per input file.
+
+    Log files are named ``YYYY-MM-DD-<input-file-stem>.log`` so different
+    complaint CSVs processed on the same day are stored separately. Older
+    ``YYYY-MM-DD.log`` files are still read for duplicate detection and history.
+    """
 
     def __init__(self, log_dir: str | Path) -> None:
         self.log_dir = Path(log_dir)
 
-    def path_for(self, log_date: date) -> Path:
-        return self.log_dir / f"{log_date.isoformat()}.log"
+    def path_for(self, log_date: date, input_file: str = "") -> Path:
+        if not str(input_file or "").strip():
+            return self.log_dir / f"{log_date.isoformat()}.log"
+        return self.log_dir / f"{log_date.isoformat()}-{_input_file_slug(input_file)}.log"
 
     def _log_files(self) -> list[Path]:
         if not self.log_dir.exists() or not self.log_dir.is_dir():
@@ -751,7 +771,7 @@ class LogStore:
         )
 
         self.log_dir.mkdir(parents=True, exist_ok=True)
-        path = self.path_for(log_date)
+        path = self.path_for(log_date, input_file)
         exists_nonempty = path.exists() and path.stat().st_size > 0
         with path.open("a", encoding="utf-8", newline="\n") as handle:
             if not exists_nonempty:

@@ -98,7 +98,7 @@ def test_end_to_end_cli_run_and_rerun_skips_logged_complaints(
         "[HOSTEL] Complaint digest: 1 complaint",
         "[FEES] Complaint digest: 1 complaint",
     ]
-    log_path = logs_dir / f"{date.today().isoformat()}.log"
+    log_path = logs_dir / f"{date.today().isoformat()}-complaints.log"
     assert log_path.is_file()
     boxes, warnings = LogStore(logs_dir).load_boxes()
     assert warnings == []
@@ -278,7 +278,7 @@ def test_inspect_reports_counts_and_already_logged_without_loading_config(
             "count": 1,
             "recipients": ["hostel@college.edu"],
             "sent_at": "23 Dec 2026, 8:53 PM",
-            "log_file": "2026-12-23.log",
+            "log_file": "2026-12-23-complaints.log",
         }
     ]
 

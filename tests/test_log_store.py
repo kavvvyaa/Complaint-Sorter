@@ -74,7 +74,7 @@ def test_append_digest_writes_box_with_requested_columns_and_metadata(tmp_path: 
         rows=[complaint.raw for complaint in read_result.complaints],
     )
 
-    assert path == tmp_path / "logs" / "2026-12-23.log"
+    assert path == tmp_path / "logs" / "2026-12-23-complaint1.log"
     raw_bytes = path.read_bytes()
     assert raw_bytes.startswith(b"\xef\xbb\xbf")
     assert b"\r\n" not in raw_bytes
@@ -235,7 +235,8 @@ def test_load_seen_fingerprints_scans_all_logs_and_skips_bad_content(tmp_path: P
     )
     # Non-.log files are ignored completely.
     (log_dir / "notes.txt").write_text(
-        store.path_for(date(2026, 12, 23)).read_text(encoding="utf-8"), encoding="utf-8"
+        store.path_for(date(2026, 12, 23), "complaint1.csv").read_text(encoding="utf-8"),
+        encoding="utf-8",
     )
     # A legacy/corrupt file produces warnings but does not stop scanning.
     (log_dir / "2026-12-21.log").write_text(
@@ -351,6 +352,16 @@ def test_input_files_and_has_input_file_use_captions(tmp_path: Path) -> None:
         headers=read_result.headers,
         rows=[read_result.complaints[1].raw],
     )
+    # Different complaint files on the same day get separate date-named logs.
+    first_log = tmp_path / "logs" / "2026-12-23-complaint1.log"
+    second_log = tmp_path / "logs" / "2026-12-23-complaint2.log"
+    assert first_log.is_file()
+    assert second_log.is_file()
+    assert first_log.read_text(encoding="utf-8-sig").count("┌─") == 1
+    assert second_log.read_text(encoding="utf-8-sig").count("┌─") == 1
+    assert "complaint2.csv" not in first_log.read_text(encoding="utf-8-sig")
+    assert "complaint1.csv" not in second_log.read_text(encoding="utf-8-sig")
+
     # Raw log viewer uses basename matching for file selection.
     assert store.input_files() == ["complaint2.csv", "complaints/complaint1.csv"]
     assert store.has_input_file("complaint1.csv") is True
@@ -359,6 +370,10 @@ def test_input_files_and_has_input_file_use_captions(tmp_path: Path) -> None:
     assert store.has_input_file("complaint3.csv") is False
     assert LogStore(tmp_path / "missing").input_files() == []
     assert LogStore(tmp_path / "missing").has_input_file("complaint1.csv") is False
+    assert store.path_for(LOG_DATE) == tmp_path / "logs" / "2026-12-23.log"
+    assert store.path_for(LOG_DATE, r"C:\data\My File?.CSV") == (
+        tmp_path / "logs" / "2026-12-23-My-File.log"
+    )
 
 
 def test_append_digest_drops_already_logged_rows_and_returns_none_when_empty(
@@ -405,7 +420,7 @@ def test_append_digest_drops_already_logged_rows_and_returns_none_when_empty(
         )
         is None
     )
-    assert not store.path_for(date(2026, 12, 24)).exists()
+    assert not store.path_for(date(2026, 12, 24), "complaint1.csv").exists()
 
     # A mixed batch only writes the row whose fingerprint is not logged yet.
     extra_rows = [
@@ -428,7 +443,8 @@ def test_append_digest_drops_already_logged_rows_and_returns_none_when_empty(
         headers=extra.headers,
         rows=[read_result.complaints[0].raw, extra.complaints[0].raw],
     )
-    assert path2 == path
+    assert path2 == tmp_path / "logs" / "2026-12-23-extra.log"
+    assert path2 != path
     boxes, warnings = store.load_boxes()
     assert warnings == []
     assert len(boxes) == 2
@@ -478,7 +494,7 @@ def test_input_history_summarizes_categories_recipients_and_send_time(
         "warden@college.edu",
     )
     assert history.categories[0].sent_at == SENT_AT
-    assert history.categories[0].log_file == "2026-12-23.log"
+    assert history.categories[0].log_file == "2026-12-23-complaint1.log"
     assert history.to_dict()["categories"][0]["category"] == "HOSTEL"
     assert store.input_history("missing.csv") is None
     assert LogStore(tmp_path / "missing").input_history("complaint1.csv") is None
